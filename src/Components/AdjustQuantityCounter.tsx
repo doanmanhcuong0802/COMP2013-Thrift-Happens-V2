@@ -17,12 +17,20 @@ export default function AdjustQuantityCounter({
 }: AdjustQuantityCounterProps) {
   return (
     <div className="AdjustQuantityCounter">
-      <button onClick={() => handleAdjustQuantityCounter(id, -1, quantity)}>
-        {" - "}
+      <button
+        onClick={() => handleAdjustQuantityCounter(id, -1, quantity)}
+        disabled={userQuantity <= 0}
+      >
+        -
       </button>
+
       <span>{userQuantity}</span>
-      <button onClick={() => handleAdjustQuantityCounter(id, 1, quantity)}>
-        {" + "}
+
+      <button
+        onClick={() => handleAdjustQuantityCounter(id, 1, quantity)}
+        disabled={userQuantity >= quantity || quantity <= 0}
+      >
+        +
       </button>
     </div>
   );

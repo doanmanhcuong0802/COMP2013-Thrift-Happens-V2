@@ -48,7 +48,9 @@ export interface CheckoutContainerProps {
   handleEmptyCheckout: () => void;
 }
 
-export default function ThriftHappensApp({ products }: ThriftHappensAppProps) {
+export default function ThriftHappensApp({
+  products,
+}: ThriftHappensAppProps) {
   const [itemsQuantity, setItemsQuantity] = useState<ItemsQuantity[]>(
     products.map((prod) => ({
       id: prod.id,
@@ -62,28 +64,26 @@ export default function ThriftHappensApp({ products }: ThriftHappensAppProps) {
   function handleAdjustQuantityCounter(
     id: number,
     delta: number,
-    remainQuantity: number,
+    quantity: number,
   ) {
     setItemsQuantity((prevData) =>
-      prevData.map((prev) =>
-        prev.id === id
-          ? {
-              ...prev,
-              userQuantity: Math.max(
-                prev.userQuantity + delta <= remainQuantity
-                  ? prev.userQuantity + delta
-                  : prev.userQuantity,
-                0,
-              ),
-              remainQuantit: Math.max(
-                prev.remainQuantity - delta <= remainQuantity
-                  ? prev.remainQuantity - delta
-                  : prev.remainQuantity,
-                0,
-              ),
-            }
-          : { ...prev },
-      ),
+      prevData.map((prev) => {
+        if (prev.id !== id) return prev;
+
+        if (delta > 0 && (prev.remainQuantity <= 0 || quantity <= 0)) {
+          return prev;
+        }
+
+        if (delta < 0 && prev.userQuantity <= 0) {
+          return prev;
+        }
+
+        return {
+          ...prev,
+          userQuantity: prev.userQuantity + delta,
+          remainQuantity: prev.remainQuantity - delta,
+        };
+      }),
     );
   }
 
@@ -95,46 +95,65 @@ export default function ThriftHappensApp({ products }: ThriftHappensAppProps) {
     userQuantity: number,
     price: number,
   ) {
+    if (userQuantity <= 0) return;
+
     setCheckoutItems((prevCheckout) => {
       const exists = prevCheckout.some((item) => item.id === id);
 
       if (exists) {
         return prevCheckout.map((item) =>
           item.id === id
-            ? { ...item, userQuantity: item.userQuantity + userQuantity }
+            ? {
+                ...item,
+                userQuantity: item.userQuantity + userQuantity,
+                quantity: quantity + userQuantity,
+              }
             : item,
         );
       }
 
       return [
         ...prevCheckout,
-        { id, image, name, quantity, userQuantity, price },
+        {
+          id,
+          image,
+          name,
+          quantity: quantity + userQuantity,
+          userQuantity,
+          price,
+        },
       ];
     });
+
     setItemsQuantity((prevItems) =>
       prevItems.map((prev) =>
         prev.id === id
-          ? {
-              ...prev,
-              userQuantity: 0,
-              remainQuantity: prev.remainQuantity - prev.userQuantity,
-            }
-          : { ...prev },
+          ? { ...prev, userQuantity: 0 }
+          : prev,
       ),
     );
   }
 
   function handleRemoveFromCheckout(id: number) {
-    setCheckoutItems((prevItems) => prevItems.filter((item) => item.id !== id));
+    setCheckoutItems((prevItems) =>
+      prevItems.filter((item) => item.id !== id),
+    );
+
     const originalProduct = products.find((prod) => prod.id === id);
+
     if (!originalProduct) return;
-    setItemsQuantity((prevItems) => {
-      return prevItems.map((item) =>
+
+    setItemsQuantity((prevItems) =>
+      prevItems.map((item) =>
         item.id === id
-          ? { ...item, remainQuantity: originalProduct.quantity }
-          : { ...item },
-      );
-    });
+          ? {
+              ...item,
+              userQuantity: 0,
+              remainQuantity: originalProduct.quantity,
+            }
+          : item,
+      ),
+    );
   }
 
   function handleEmptyCheckout() {
@@ -145,6 +164,7 @@ export default function ThriftHappensApp({ products }: ThriftHappensAppProps) {
         remainQuantity: prod.quantity,
       })),
     );
+
     setCheckoutItems([]);
   }
 
@@ -156,6 +176,7 @@ export default function ThriftHappensApp({ products }: ThriftHappensAppProps) {
   return (
     <div>
       <NavBar />
+
       <div className="MainAppBody">
         <ItemsContainer
           products={products}
@@ -163,6 +184,7 @@ export default function ThriftHappensApp({ products }: ThriftHappensAppProps) {
           handleAdjustQuantityCounter={handleAdjustQuantityCounter}
           handleAddToCheckout={handleAddToCheckout}
         />
+
         <CheckoutContainer
           checkoutItems={checkoutItems}
           checkoutTotal={checkoutTotal}

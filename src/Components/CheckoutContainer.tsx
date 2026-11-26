@@ -1,5 +1,8 @@
 import CheckoutCard from "./CheckoutCard";
-import type { CheckoutItem, CheckoutContainerProps } from "./ThriftHappensApp";
+import type {
+  CheckoutItem,
+  CheckoutContainerProps,
+} from "./ThriftHappensApp";
 
 export default function CheckoutContainer({
   checkoutItems,
@@ -10,7 +13,10 @@ export default function CheckoutContainer({
   return (
     <div>
       <div className="CheckoutContainer">
-        <h2>{checkoutItems.length === 0 ? "Cart Empty" : "Cart"}</h2>
+        <h2>
+          {checkoutItems.length === 0 ? "Cart Empty" : "Cart"}
+        </h2>
+
         {checkoutItems.map((item: CheckoutItem) => (
           <CheckoutCard
             key={item.id}
@@ -18,11 +24,13 @@ export default function CheckoutContainer({
             handleRemoveFromCheckout={handleRemoveFromCheckout}
           />
         ))}
+
         {checkoutItems.length > 0 && (
           <div>
-            <button onClick={() => handleEmptyCheckout()}>
+            <button onClick={handleEmptyCheckout}>
               Empty Checkout
             </button>
+
             <h2>Total: {checkoutTotal.toFixed(2)}$</h2>
           </div>
         )}

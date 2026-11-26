@@ -11,9 +11,15 @@ export default function ItemsContainer({
   return (
     <div className="ItemsContainer">
       {products.map((product: ClothingProduct) => {
-        const itemQuantityObj: ItemsQuantity = itemsQuantity.find(
-          (item) => item.id === product.id,
-        ) || { id: -1, userQuantity: 0, remainQuantity: 0 };
+        const itemQuantityObj: ItemsQuantity =
+          itemsQuantity.find(
+            (item) => item.id === product.id
+          ) || {
+            id: -1,
+            userQuantity: 0,
+            remainQuantity: 0,
+          };
+
         return (
           <ItemCard
             key={product.id}
