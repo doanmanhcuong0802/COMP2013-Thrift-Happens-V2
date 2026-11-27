@@ -1,3 +1,4 @@
+
 const express = require("express");
 const mongoose = require("mongoose");
 const cors = require("cors");
@@ -5,31 +6,36 @@ require("dotenv").config();
 
 const app = express();
 
-// Middleware
 app.use(cors());
 app.use(express.json());
 
-// MongoDB Connection
-mongoose
-  .connect(process.env.MONGO_URI)
-  .then(() => {
-    console.log("MongoDB Connected Successfully!");
-  })
-  .catch((error) => {
-    console.log("MongoDB Connection Error:", error);
-  });
-
 // Product Schema
 const productSchema = new mongoose.Schema(
-  {},
   {
-    strict: false,
+    id: {
+      type: Number,
+      required: true,
+      unique: true,
+    },
+    image: String,
+    name: String,
+    fit: String,
+    category: String,
+    color: String,
+    description: String,
+    size: String,
+    price: Number,
+    quantity: Number,
+    itemQuantity: Number,
+  },
+  {
+    strict: true,
   }
 );
 
 const Product = mongoose.model("Product", productSchema);
 
-// Test API
+// Home route
 app.get("/", (req, res) => {
   res.send("Thrift Happens API is running!");
 });
@@ -38,7 +44,6 @@ app.get("/", (req, res) => {
 app.get("/api/products", async (req, res) => {
   try {
     const products = await Product.find().sort({ id: 1 });
-
     res.status(200).json(products);
   } catch (error) {
     res.status(500).json({
@@ -48,56 +53,103 @@ app.get("/api/products", async (req, res) => {
   }
 });
 
-// POST - Upload products
-app.post("/api/products", async (req, res) => {
+// GET product by ID
+app.get("/api/products/:id", async (req, res) => {
   try {
-    const products = req.body;
+    const id = Number(req.params.id);
 
-    if (!Array.isArray(products) || products.length === 0) {
-      return res.status(400).json({
-        message: "Products must be a non-empty array",
-      });
+    if (!Number.isInteger(id)) {
+      return res.status(400).json({ message: "Invalid product ID" });
     }
 
-    const operations = products.map((product) => ({
-      replaceOne: {
-        filter: { id: product.id },
-        replacement: product,
-        upsert: true,
-      },
-    }));
+    const product = await Product.findOne({ id });
 
-    const result = await Product.bulkWrite(operations);
+    if (!product) {
+      return res.status(404).json({ message: "Product not found" });
+    }
 
-    res.status(200).json({
-      message: "Products uploaded successfully!",
-      total: products.length,
-      inserted: result.upsertedCount,
-      updated: result.modifiedCount,
-    });
+    res.status(200).json(product);
   } catch (error) {
     res.status(500).json({
-      message: "Upload failed",
+      message: "Failed to get product",
       error: error.message,
     });
   }
 });
 
-// DELETE product by ID
+// POST one product
+app.post("/api/products", async (req, res) => {
+  try {
+    const product = await Product.create(req.body);
+
+    res.status(201).json({
+      message: "Product created successfully",
+      product,
+    });
+  } catch (error) {
+    res.status(400).json({
+      message: "Failed to create product",
+      error: error.message,
+    });
+  }
+});
+
+// PUT update product
+app.put("/api/products/:id", async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+
+    if (!Number.isInteger(id)) {
+      return res.status(400).json({ message: "Invalid product ID" });
+    }
+
+    const updates = { ...req.body };
+    delete updates._id;
+    delete updates.id;
+    delete updates.__v;
+
+    const product = await Product.findOneAndUpdate(
+      { id },
+      { $set: updates },
+      {
+        new: true,
+        runValidators: true,
+      }
+    );
+
+    if (!product) {
+      return res.status(404).json({ message: "Product not found" });
+    }
+
+    res.status(200).json({
+      message: "Product updated successfully",
+      product,
+    });
+  } catch (error) {
+    res.status(400).json({
+      message: "Update failed",
+      error: error.message,
+    });
+  }
+});
+
+// DELETE product
 app.delete("/api/products/:id", async (req, res) => {
   try {
     const id = Number(req.params.id);
 
-    const result = await Product.deleteOne({ id });
+    if (!Number.isInteger(id)) {
+      return res.status(400).json({ message: "Invalid product ID" });
+    }
 
-    if (result.deletedCount === 0) {
-      return res.status(404).json({
-        message: "Product not found",
-      });
+    const product = await Product.findOneAndDelete({ id });
+
+    if (!product) {
+      return res.status(404).json({ message: "Product not found" });
     }
 
     res.status(200).json({
-      message: "Product deleted successfully!",
+      message: "Product deleted successfully",
     });
   } catch (error) {
     res.status(500).json({
@@ -107,41 +159,25 @@ app.delete("/api/products/:id", async (req, res) => {
   }
 });
 
-// UPDATE product by ID
-app.put("/api/products/:id", async (req, res) => {
-  try {
-    const id = Number(req.params.id);
-
-    const updatedProduct = await Product.findOneAndUpdate(
-      { id },
-      { $set: req.body },
-      {
-        new: true,
-        runValidators: true,
-      }
-    );
-
-    if (!updatedProduct) {
-      return res.status(404).json({
-        message: "Product not found",
-      });
-    }
-
-    res.status(200).json({
-      message: "Product updated successfully!",
-      product: updatedProduct,
-    });
-  } catch (error) {
-    res.status(500).json({
-      message: "Update failed",
-      error: error.message,
-    });
-  }
-});
-
-// Start Server
+// MongoDB connection and server startup
 const PORT = process.env.PORT || 5000;
 
-app.listen(PORT, () => {
-  console.log(`Server running on port ${PORT}`);
-});
+async function startServer() {
+  try {
+    if (!process.env.MONGO_URI) {
+      throw new Error("MONGO_URI is missing from .env");
+    }
+
+    await mongoose.connect(process.env.MONGO_URI);
+    console.log("MongoDB Connected Successfully!");
+
+    app.listen(PORT, () => {
+      console.log(`Server running on port ${PORT}`);
+    });
+  } catch (error) {
+    console.error("Server startup failed:", error.message);
+    process.exit(1);
+  }
+}
+
+startServer();
